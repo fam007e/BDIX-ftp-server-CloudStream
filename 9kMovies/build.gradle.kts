@@ -1,32 +1,34 @@
 // use an integer for version numbers
-version = 11
+version = 15
 
 android {
     namespace = "com.redowan"
 }
 
 cloudstream {
-    description = "Bangla & Hindi Movies"
+    description = "9kMovies (Info & Org) - Bollywood, Dual Audio & South Indian Movies"
     authors = listOf("Redowan")
 
     /**
-    * Status int as the following:
-    * 0: Down
-    * 1: Ok
-    * 2: Slow
-    * 3: Beta only
-    * */
+     * Status int as the following:
+     * 0: Down
+     * 1: Ok
+     * 2: Slow
+     * 3: Beta only
+     * */
     status = 1 // will be 3 if unspecified
 
-    // List of video source types. Users are able to filter for extensions in a given category.
-    // You can find a list of available types here:
-    // https://recloudstream.github.io/cloudstream/html/app/com.lagradost.cloudstream3/-tv-type/index.html
     tvTypes = listOf(
         "Movie",
-        "TvSeries",
-		"NSFW"
+        "TvSeries"
     )
     language = "hi"
 
-    iconUrl = "https://9kmovies.llc/wp-content/uploads/2026/06/9kmovies-logo1.png"
+    iconUrl = "https://9kmovies.info/wp-content/uploads/2025/12/cropped-9kmovies-logo-150x150.png"
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.github.recloudstream.cloudstream:library:-SNAPSHOT")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
 }

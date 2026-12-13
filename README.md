@@ -25,13 +25,12 @@ Or install directly: <a href="https://raw.githubusercontent.com/fam007e/BDIX-ftp
 | BdixCloudTV | BDIX FTP | 172.16.50.x |
 | BdixDflix | BDIX FTP | 172.16.50.x |
 | BdixDhakaFlix (7/9/12/14) | BDIX FTP | DhakaFlix servers |
-| BdixICCFtp | BDIX FTP | 172.16.50.x |
-| BdixMyMovieBazarTV | BDIX FTP | 172.16.50.x |
-| BdixRoarZoneTV | BDIX FTP | 172.16.50.x |
+| BdixRoarZone | BDIX FTP | RoarZone |
+| BdixCtgFun | BDIX FTP | CTG Fun |
+| CineDoze | Movies/Series | Website |
 | EmwBD | Movies/Series | Website |
-| FootReplays / FullReplays | Sports replays | Website |
-| FullyMaza | Movies/Series | Website |
-| MoviPK / Mp4Moviez / TheMoviesFlix / WatchMoviesPk | Movies/Series | Website |
+| Mlsbd | Movies/Series | Website |
+| MoviPK / Mp4Moviez / TheMoviesFlix | Movies/Series | Website |
 
 ## Building
 
@@ -42,3 +41,6 @@ All plugins build automatically via GitHub Actions (`.github/workflows/build.yml
 - The app fetches `repo.json` → `builds/plugins.json` → the individual `.cs3` files
 
 To build locally: `./gradlew make makePluginsJson` (JDK 17 + Android SDK required).
+
+## Links
+[Official CloudStream repo](https://github.com/recloudstream/cloudstream) · [CloudStream Wiki](https://cloudstream.miraheze.org/wiki/Main_Page)

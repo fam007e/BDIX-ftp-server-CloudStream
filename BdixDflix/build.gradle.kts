@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 10
+version = 12
 
 android {
     namespace = "com.redowan"
@@ -18,7 +18,7 @@ cloudstream {
      * 2: Slow
      * 3: Beta only
      * */
-    status = 1 // will be 3 if unspecified
+    status = 0 // will be 3 if unspecified
 
     // List of video source types. Users are able to filter for extensions in a given category.
     // You can find a list of avaliable types here:
@@ -36,5 +36,5 @@ cloudstream {
     )
     language = "bn"
 
-    iconUrl = "https://dflix.discoveryftp.net/assets/images/icon.png"
+    iconUrl = "https://www.google.com/s2/favicons?domain=discoverynetbd.com&sz=128"
 }

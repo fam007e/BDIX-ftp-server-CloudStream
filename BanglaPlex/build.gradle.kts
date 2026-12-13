@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 1
+version = 5
 
 android {
     namespace = "com.redowan.banglaplex"
@@ -17,5 +17,11 @@ cloudstream {
     )
     language = "bn"
 
-    iconUrl = "https://banglaplex.biz/uploads/system_logo/favicon_61916a9838d38.png"
+    iconUrl = "https://banglaplex.one/uploads/system_logo/favicon_61916a9838d38.png"
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.github.recloudstream.cloudstream:library:-SNAPSHOT")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
 }

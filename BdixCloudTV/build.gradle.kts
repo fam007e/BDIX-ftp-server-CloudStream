@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 6
+version = 8
 
 android {
     namespace = "com.redowan"
@@ -16,12 +16,12 @@ cloudstream {
     * 2: Slow
     * 3: Beta only
     * */
-    status = 1 // will be 3 if unspecified
+    status = 0 // will be 3 if unspecified
 
     tvTypes = listOf(
         "Live"
     )
     language = "bn"
 
-    iconUrl = "http://172.19.178.180/assets/logos/Cloudtv.png"
+    iconUrl = "https://raw.githubusercontent.com/redowan99/Redowan-CloudStream/refs/heads/master/BdixCloudTV/icon.png"
 }
