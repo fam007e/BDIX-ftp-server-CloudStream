@@ -1,0 +1,49 @@
+name: Build Aniyomi compat APK
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['aniyomi-compat/**', 'AniyomiProvider/**', '.github/workflows/compat.yml']
+  push:
+    branches: [master, main]
+    paths: ['aniyomi-compat/**', '.github/workflows/compat.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: compat
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Fetch CloudStream classes
+        run: |
+          mkdir -p aniyomi-compat/libs
+          curl -fL --retry 3 -o aniyomi-compat/libs/cloudstream.jar \
+            https://github.com/recloudstream/cloudstream/releases/download/pre-release/classes.jar
+      - name: Build
+        run: ./gradlew -p aniyomi-compat assembleDebug
+      - name: Check that the loader plugin compiles
+        run: ./gradlew AniyomiProvider:make
+      - name: Publish to the compat branch
+        if: github.event_name != 'pull_request'
+        run: |
+          out="$(mktemp -d)"
+          cp aniyomi-compat/build/outputs/apk/debug/*.apk "$out/AniyomiCompat.apk"
+          cd "$out"
+          git init -q -b compat
+          git config user.name "GitHub Actions"
+          git config user.email "actions@github.com"
+          git add AniyomiCompat.apk
+          git commit -qm "Build $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" compat

@@ -1,0 +1,174 @@
+package com.fam007e.aniyomi
+
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color
+import android.os.Bundle
+import android.util.Log
+import android.util.TypedValue
+import android.view.View
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceScreen
+import com.lagradost.cloudstream3.APIHolder
+import com.lagradost.cloudstream3.MainAPI
+import com.lagradost.cloudstream3.app
+import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
+import com.lagradost.cloudstream3.plugins.Plugin
+import dalvik.system.BaseDexClassLoader
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private const val TAG = "AniyomiProvider"
+private const val APK_URL =
+    "https://github.com/fam007e/BDIX-ftp-server-CloudStream/raw/compat/AniyomiCompat.apk"
+private const val ENTRY = "com.fam007e.aniyomicompat.AniyomiPlugin"
+
+private fun apkFile(context: Context) = File(context.filesDir, "AniyomiCompatFam/AniyomiCompat.apk")
+
+private fun Context.activity(): AppCompatActivity? = when (this) {
+    is AppCompatActivity -> this
+    is ContextWrapper -> baseContext.activity()
+    else -> null
+}
+
+private fun toast(context: Context, text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+
+/** Downloads the compat APK once, loads it into CloudStream and offers the source settings. */
+@CloudstreamPlugin
+class AniyomiProviderPlugin : Plugin() {
+
+    override fun load(context: Context) {
+        openSettings = ::showMenu
+        val apk = apkFile(context)
+        if (!apk.exists() && !runBlocking { download(context) }) {
+            Log.e(TAG, "Compat APK is not available")
+            return
+        }
+        loadCompat(context, apk)
+    }
+
+    private suspend fun download(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val target = apkFile(context)
+        val temp = File(target.parentFile, "download.tmp")
+        try {
+            target.parentFile?.mkdirs()
+            val response = app.get(APK_URL)
+            check(response.isSuccessful) { "HTTP ${response.code}" }
+            response.body.byteStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
+            // Android 14 refuses to load writable dex files.
+            temp.setReadOnly()
+            target.delete()
+            check(temp.renameTo(target)) { "rename failed" }
+            true
+        } catch (e: Throwable) {
+            Log.e(TAG, "Download failed", e)
+            temp.delete()
+            false
+        }
+    }
+
+    @SuppressLint("DiscouragedPrivateApi")
+    private fun loadCompat(context: Context, apk: File) {
+        try {
+            apk.setReadOnly()
+            val loader = context.classLoader
+            val field = BaseDexClassLoader::class.java.getDeclaredField("pathList").apply { isAccessible = true }
+            val pathList = field.get(loader)!!
+            val addDex = pathList.javaClass.getDeclaredMethod("addDexPath", String::class.java, File::class.java)
+            addDex.isAccessible = true
+            addDex.invoke(pathList, apk.absolutePath, null)
+
+            val plugin = loader.loadClass(ENTRY).getDeclaredConstructor().newInstance() as Plugin
+            // Sources must be owned by this plugin so CloudStream can unload them.
+            plugin.filename = filename
+            plugin.load(context)
+        } catch (e: Throwable) {
+            Log.e(TAG, "Could not load the compat APK", e)
+        }
+    }
+
+    private fun configurableSources(): List<MainAPI> = synchronized(APIHolder.allProviders) {
+        APIHolder.allProviders.toList()
+    }.filter { api ->
+        runCatching {
+            api.javaClass.getMethod("canShowPreferenceScreen").invoke(api) == true
+        }.getOrDefault(false)
+    }
+
+    private fun showMenu(context: Context) {
+        val sources = configurableSources()
+        val items = listOf("Update compat APK", "Episode order") + sources.map { it.name }
+        AlertDialog.Builder(context)
+            .setTitle("Aniyomi Compat")
+            .setItems(items.toTypedArray()) { _, index ->
+                when (index) {
+                    0 -> CoroutineScope(Dispatchers.Main).launch {
+                        val done = download(context)
+                        toast(context, if (done) "Updated. Restart CloudStream." else "Download failed")
+                    }
+                    1 -> showOrder(context)
+                    else -> showSource(context, sources[index - 2])
+                }
+            }
+            .show()
+    }
+
+    private fun showOrder(context: Context) {
+        val prefs = context.getSharedPreferences("aniyomi_compat", Context.MODE_PRIVATE)
+        AlertDialog.Builder(context)
+            .setTitle("Episode order")
+            .setSingleChoiceItems(
+                arrayOf("As the source gives it", "By episode number", "Reversed"),
+                prefs.getInt("episode_order", 1),
+            ) { dialog, index ->
+                prefs.edit().putInt("episode_order", index).apply()
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun showSource(context: Context, api: MainAPI) {
+        val activity = context.activity() ?: return
+        val fragment = SourceSettingsFragment().apply { source = api }
+        activity.supportFragmentManager.beginTransaction()
+            .add(android.R.id.content, fragment)
+            .addToBackStack(null)
+            .commit()
+    }
+}
+
+class SourceSettingsFragment : PreferenceFragmentCompat() {
+    var source: MainAPI? = null
+
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        // source is null if Android recreated the fragment. Leave the screen empty then.
+        val api = source ?: return
+        // Extensions read their settings from their own preferences file, not the default one.
+        preferenceManager.sharedPreferencesName =
+            api.javaClass.getMethod("getPreferencesName").invoke(api) as String
+        val screen = preferenceManager.createPreferenceScreen(requireContext())
+        preferenceScreen = screen
+        try {
+            api.javaClass.getMethod("showPreferenceScreen", PreferenceScreen::class.java).invoke(api, screen)
+        } catch (e: Throwable) {
+            Log.e(TAG, "Settings for ${api.name} failed", e)
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        val background = TypedValue()
+        val found = view.context.theme.resolveAttribute(android.R.attr.colorBackground, background, true)
+        view.setBackgroundColor(if (found) background.data else Color.BLACK)
+        view.isClickable = true
+        view.fitsSystemWindows = true
+    }
+}
