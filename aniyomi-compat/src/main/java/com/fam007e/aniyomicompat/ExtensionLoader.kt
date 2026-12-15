@@ -17,7 +17,11 @@ private const val FEATURE = "tachiyomi.animeextension"
 private const val META_CLASS = "tachiyomi.animeextension.class"
 private const val META_FACTORY = "tachiyomi.animeextension.factory"
 private const val META_NSFW = "tachiyomi.animeextension.nsfw"
-private val META_LIB = listOf("tachiyomix.extensionLib", "tachiyomi.animeextension.lib")
+private val META_LIB = listOf(
+    "aniyomix.extensionLib",
+    "tachiyomix.extensionLib",
+    "tachiyomi.animeextension.lib",
+)
 private val LIB_VERSIONS = 12.0..17.0
 
 class LoadedExtension(

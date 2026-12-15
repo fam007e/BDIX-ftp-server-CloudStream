@@ -31,6 +31,9 @@ Or install directly: <a href="https://raw.githubusercontent.com/fam007e/BDIX-ftp
 | EmwBD | Movies/Series | Website |
 | Mlsbd | Movies/Series | Website |
 | MoviPK / Mp4Moviez / TheMoviesFlix | Movies/Series | Website |
+| AniyomiProvider | Aniyomi compatibility | Installed extension APKs |
+
+AniyomiProvider loads installed Aniyomi-compatible anime extensions through the bundled Animetail-based runtime. Install the source APK separately; see [`aniyomi-compat/README.md`](aniyomi-compat/README.md) for setup and compatibility details.
 
 ## Building
 

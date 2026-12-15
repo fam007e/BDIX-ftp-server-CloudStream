@@ -10,7 +10,7 @@ version = 1
 cloudstream {
     description = "Use your installed Aniyomi extensions in CloudStream"
     authors = listOf("fam007e")
-    status = 3
+    status = 1
     tvTypes = listOf("Others")
 }
 

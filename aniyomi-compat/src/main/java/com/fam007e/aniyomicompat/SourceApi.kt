@@ -215,24 +215,32 @@ class SourceApi(
 
             val headers = (video.headers ?: (source as? AnimeHttpSource)?.headers)
                 ?.toMultimap()
-                ?.mapValues { it.value.firstOrNull().orEmpty() }
+                ?.mapValues { (name, values) ->
+                    if (name.equals("Cookie", ignoreCase = true)) {
+                        values.joinToString("; ")
+                    } else {
+                        values.joinToString(", ")
+                    }
+                }
                 ?.toMutableMap() ?: mutableMapOf()
             if (headers.keys.none { it.equals("user-agent", true) }) {
                 headers["User-Agent"] = Injekt.get<NetworkHelper>().defaultUserAgentProvider()
             }
+            val referer = headers.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value.orEmpty()
             val resolution = video.resolution?.let { "${it}p" }
                 ?: Regex("""(\d{3,4}p)""").find(video.videoTitle)?.value
             val audio = video.audioTracks.map { newAudioFile(it.url) { this.headers = headers } }
-            val type = if (video.videoUrl.contains(".m3u8", ignoreCase = true)) {
-                ExtractorLinkType.M3U8
-            } else {
-                INFER_TYPE
+            val type = when {
+                video.videoUrl.contains(".m3u8", ignoreCase = true) -> ExtractorLinkType.M3U8
+                video.videoUrl.contains(".mpd", ignoreCase = true) -> ExtractorLinkType.DASH
+                else -> INFER_TYPE
             }
 
             callback(
                 newExtractorLink(source.name, video.videoTitle, video.videoUrl, type) {
                     this.quality = getQualityFromName(resolution)
                     this.headers = headers
+                    this.referer = referer
                     this.audioTracks = audio
                 },
             )

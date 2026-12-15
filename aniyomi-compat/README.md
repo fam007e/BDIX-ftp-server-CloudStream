@@ -7,12 +7,12 @@ Two parts:
 | `AniyomiProvider/` | Small CloudStream plugin. Downloads the APK, loads it, shows settings. | `build.yml` |
 | `aniyomi-compat/` | The runtime APK: Aniyomi source API, networking and the CloudStream adapter. | `compat.yml`, published to the `compat` branch |
 
-**Status: not yet compiled or run on a device.**
+## Install
+1. Add this repository to CloudStream and install `AniyomiProvider`.
+2. Install the Aniyomi-compatible source APK separately; this plugin loads extensions already installed on the device.
+3. Restart CloudStream. Use the provider's settings menu to update the compat APK after a new build.
 
-## Test before releasing
-1. Push these files to a new branch and open a pull request. `compat.yml` builds both parts and publishes nothing.
-2. Merge when it is green. The APK goes to the `compat` branch, the plugin to `builds`.
-3. In CloudStream, install "AniyomiProvider", restart, and check popular, search, episodes and playback.
+The provider plugin is published to `builds`; the runtime APK is published to `compat`. The loader accepts extension library versions 12–17. Yuzono's current extension build supports versions 14–16.
 
 ## Update to a newer Animetail
 `./aniyomi-compat/sync-upstream.sh <commit>`, review the diff, open a pull request.

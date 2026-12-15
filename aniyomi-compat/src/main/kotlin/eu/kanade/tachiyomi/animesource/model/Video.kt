@@ -138,7 +138,7 @@ data class Video(
         ffmpegVideoArgs = ffmpegVideoArgs,
         internalData = internalData,
         initialized = initialized,
-        memo = JsonObject.EMPTY,
+        memo = memo,
     )
 
     @Transient
