@@ -30,6 +30,8 @@ private const val TAG = "AniyomiProvider"
 private const val APK_URL =
     "https://github.com/fam007e/BDIX-ftp-server-CloudStream/raw/compat/AniyomiCompat.apk"
 private const val ENTRY = "com.fam007e.aniyomicompat.AniyomiPlugin"
+private const val PREFS = "aniyomi_compat"
+private const val ETAG_KEY = "compat_apk_etag"
 
 private fun apkFile(context: Context) = File(context.filesDir, "AniyomiCompatFam/AniyomiCompat.apk")
 
@@ -48,25 +50,39 @@ class AniyomiProviderPlugin : Plugin() {
     override fun load(context: Context) {
         openSettings = ::showMenu
         val apk = apkFile(context)
-        if (!apk.exists() && !runBlocking { download(context) }) {
-            Log.e(TAG, "Compat APK is not available")
-            return
+        if (!apk.exists()) {
+            if (!runBlocking { download(context, force = true) }) {
+                Log.e(TAG, "Compat APK is not available")
+                return
+            }
+        } else {
+            // Check for a newer compat APK in the background without blocking startup.
+            CoroutineScope(Dispatchers.IO).launch {
+                download(context, force = false)
+            }
         }
         loadCompat(context, apk)
     }
 
-    private suspend fun download(context: Context): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun download(context: Context, force: Boolean = true): Boolean = withContext(Dispatchers.IO) {
         val target = apkFile(context)
         val temp = File(target.parentFile, "download.tmp")
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val savedEtag = if (!force && target.exists()) prefs.getString(ETAG_KEY, null) else null
         try {
             target.parentFile?.mkdirs()
-            val response = app.get(APK_URL)
+            val headers = if (savedEtag != null) mapOf("If-None-Match" to savedEtag) else emptyMap()
+            val response = app.get(APK_URL, headers = headers)
+            if (response.code == 304) {
+                return@withContext true
+            }
             check(response.isSuccessful) { "HTTP ${response.code}" }
             response.body.byteStream().use { input -> temp.outputStream().use { input.copyTo(it) } }
             // Android 14 refuses to load writable dex files.
             temp.setReadOnly()
             target.delete()
             check(temp.renameTo(target)) { "rename failed" }
+            response.headers["ETag"]?.let { prefs.edit().putString(ETAG_KEY, it).apply() }
             true
         } catch (e: Throwable) {
             Log.e(TAG, "Download failed", e)

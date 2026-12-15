@@ -28,7 +28,6 @@ import com.lagradost.cloudstream3.newSubtitleFile
 import com.lagradost.cloudstream3.toNewSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
-import com.lagradost.cloudstream3.utils.INFER_TYPE
 import com.lagradost.cloudstream3.utils.getQualityFromName
 import com.lagradost.cloudstream3.utils.newExtractorLink
 import eu.kanade.tachiyomi.animesource.AnimeCatalogueSource
@@ -42,9 +41,11 @@ import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import eu.kanade.tachiyomi.animesource.utils.preferencesKey
 import eu.kanade.tachiyomi.network.NetworkHelper
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -207,37 +208,46 @@ class SourceApi(
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit,
     ): Boolean {
+        val network = Injekt.get<NetworkHelper>()
+        val httpClient = (source as? AnimeHttpSource)?.client ?: network.client
         val episode = dataJson.decodeFromString(EpisodeData.serializer(), data).toSEpisode()
         var emitted = false
         for (raw in videos(episode)) {
             val video = attempt("video ${raw.videoTitle}") { resolve(raw) } ?: continue
             if (video.videoUrl.isBlank() || video.videoUrl == "null") continue
 
-            val headers = (video.headers ?: (source as? AnimeHttpSource)?.headers)
-                ?.toMultimap()
-                ?.mapValues { (name, values) ->
-                    if (name.equals("Cookie", ignoreCase = true)) {
-                        values.joinToString("; ")
-                    } else {
-                        values.joinToString(", ")
-                    }
-                }
-                ?.toMutableMap() ?: mutableMapOf()
-            if (headers.keys.none { it.equals("user-agent", true) }) {
-                headers["User-Agent"] = Injekt.get<NetworkHelper>().defaultUserAgentProvider()
-            }
+            val headers = buildPlaybackHeaders(
+                rawHeaders = video.headers ?: (source as? AnimeHttpSource)?.headers,
+                videoUrl = video.videoUrl,
+                defaultUserAgent = network.defaultUserAgentProvider(),
+                cookieJar = network.cookieJar,
+            )
             val referer = headers.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value.orEmpty()
             val resolution = video.resolution?.let { "${it}p" }
                 ?: Regex("""(\d{3,4}p)""").find(video.videoTitle)?.value
-            val audio = video.audioTracks.map { newAudioFile(it.url) { this.headers = headers } }
-            val type = when {
-                video.videoUrl.contains(".m3u8", ignoreCase = true) -> ExtractorLinkType.M3U8
-                video.videoUrl.contains(".mpd", ignoreCase = true) -> ExtractorLinkType.DASH
-                else -> INFER_TYPE
+            val type = withContext(Dispatchers.IO) {
+                detectLinkType(video.videoUrl, headers, httpClient)
             }
 
+            val (hlsAudio, progressiveAudio) = if (type == ExtractorLinkType.M3U8 && video.audioTracks.isNotEmpty()) {
+                withContext(Dispatchers.IO) {
+                    video.audioTracks.partition { track ->
+                        detectLinkType(track.url, headers, httpClient) == ExtractorLinkType.M3U8
+                    }
+                }
+            } else {
+                emptyList<eu.kanade.tachiyomi.animesource.model.Track>() to video.audioTracks
+            }
+
+            val finalUrl = if (hlsAudio.isNotEmpty()) {
+                HlsMasterProxy.register(video.videoUrl, hlsAudio)
+            } else {
+                video.videoUrl
+            }
+            val audio = progressiveAudio.map { newAudioFile(it.url) { this.headers = headers } }
+
             callback(
-                newExtractorLink(source.name, video.videoTitle, video.videoUrl, type) {
+                newExtractorLink(source.name, video.videoTitle, finalUrl, type) {
                     this.quality = getQualityFromName(resolution)
                     this.headers = headers
                     this.referer = referer
