@@ -27,6 +27,7 @@ import com.lagradost.cloudstream3.newHomePageResponse
 import com.lagradost.cloudstream3.newSubtitleFile
 import com.lagradost.cloudstream3.toNewSearchResponseList
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.INFER_TYPE
 import com.lagradost.cloudstream3.utils.getQualityFromName
 import com.lagradost.cloudstream3.utils.newExtractorLink
@@ -216,16 +217,20 @@ class SourceApi(
                 ?.toMultimap()
                 ?.mapValues { it.value.firstOrNull().orEmpty() }
                 ?.toMutableMap() ?: mutableMapOf()
-            // Cloudflare cookies are bound to the user agent that solved the challenge.
-            headers.keys.filter { it.equals("user-agent", true) }.forEach {
-                headers[it] = Injekt.get<NetworkHelper>().defaultUserAgentProvider()
+            if (headers.keys.none { it.equals("user-agent", true) }) {
+                headers["User-Agent"] = Injekt.get<NetworkHelper>().defaultUserAgentProvider()
             }
             val resolution = video.resolution?.let { "${it}p" }
                 ?: Regex("""(\d{3,4}p)""").find(video.videoTitle)?.value
             val audio = video.audioTracks.map { newAudioFile(it.url) { this.headers = headers } }
+            val type = if (video.videoUrl.contains(".m3u8", ignoreCase = true)) {
+                ExtractorLinkType.M3U8
+            } else {
+                INFER_TYPE
+            }
 
             callback(
-                newExtractorLink(source.name, video.videoTitle, video.videoUrl, INFER_TYPE) {
+                newExtractorLink(source.name, video.videoTitle, video.videoUrl, type) {
                     this.quality = getQualityFromName(resolution)
                     this.headers = headers
                     this.audioTracks = audio
