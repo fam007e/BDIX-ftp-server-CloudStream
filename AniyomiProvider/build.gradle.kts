@@ -5,7 +5,7 @@ dependencies {
     compileOnly("androidx.appcompat:appcompat:1.7.1")
 }
 
-version = 1
+version = 2
 
 cloudstream {
     description = "Use your installed Aniyomi extensions in CloudStream"
