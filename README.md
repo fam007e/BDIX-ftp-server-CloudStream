@@ -9,7 +9,7 @@ Only BDIX-supported servers (accessible from Bangladeshi ISP LANs) and Banglades
 Add this repository in CloudStream (Settings → Extensions → Add repository):
 
 ```
-https://github.com/fam007e/BDIX-ftp-server-CloudStream
+https://raw.githubusercontent.com/fam007e/BDIX-ftp-server-CloudStream/master/repo.json
 ```
 
 Or install directly: <a href="https://raw.githubusercontent.com/fam007e/BDIX-ftp-server-CloudStream/master/repo.json">repo.json</a>
