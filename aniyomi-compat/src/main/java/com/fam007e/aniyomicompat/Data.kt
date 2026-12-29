@@ -32,7 +32,10 @@ data class AnimeData(
     }
 }
 
-fun SAnime.toData() = AnimeData(url, title, thumbnail_url, description, genre, memo)
+internal fun sanitizeImageUrl(url: String?): String? =
+    url?.substringBefore(")](")?.takeIf { it.isNotBlank() }
+
+fun SAnime.toData() = AnimeData(url, title, sanitizeImageUrl(thumbnail_url), description, genre, memo)
 
 @Serializable
 data class EpisodeData(

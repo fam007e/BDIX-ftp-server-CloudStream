@@ -159,7 +159,7 @@ class SourceApi(
 
         val title = runCatching { details?.title }.getOrNull() ?: saved.title
         return newAnimeLoadResponse(title, url, TvType.Anime) {
-            posterUrl = details?.thumbnail_url ?: saved.thumbnail
+            posterUrl = sanitizeImageUrl(details?.thumbnail_url) ?: saved.thumbnail
             plot = details?.description ?: saved.description
             tags = details?.getGenres()
             episodes = mutableMapOf(DubStatus.None to allEpisodes)
