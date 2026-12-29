@@ -141,7 +141,9 @@ class SourceApi(
         val saved = dataJson.decodeFromString(AnimeData.serializer(), url)
         val anime = saved.toSAnime()
         // Details objects often come back without url or title set, so read each field defensively.
-        val details = attempt("details") { source.getAnimeDetails(anime) }
+        val details = attempt("details") {
+            source.getAnimeEpisodeUpdate(anime, emptyList(), fetchDetails = true, fetchEpisodes = false).anime
+        }
 
         val seasonNames = mutableListOf<SeasonData>()
         val allEpisodes = if (details?.fetch_type == FetchType.Seasons) {
