@@ -1,5 +1,5 @@
 // use an integer for version numbers
-version = 10
+version = 14
 
 android {
     namespace = "com.redowan"
@@ -19,9 +19,15 @@ cloudstream {
     status = 1 // will be 3 if unspecified
 
     tvTypes = listOf(
-        "Live"
+        "Live", "TvSeries"
     )
     language = "bn"
 
     iconUrl = "http://tv.bdiptv.net/assets/images/Live1.jpeg"
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("com.github.recloudstream.cloudstream:library:-SNAPSHOT")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
 }
