@@ -216,17 +216,33 @@ class SourceApi(
             val video = attempt("video ${raw.videoTitle}") { resolve(raw) } ?: continue
             if (video.videoUrl.isBlank() || video.videoUrl == "null") continue
 
-            val headers = buildPlaybackHeaders(
-                rawHeaders = video.headers ?: (source as? AnimeHttpSource)?.headers,
-                videoUrl = video.videoUrl,
-                defaultUserAgent = network.defaultUserAgentProvider(),
-                cookieJar = network.cookieJar,
-            )
+            val isTorrent = video.videoUrl.startsWith("magnet:", ignoreCase = true) ||
+                video.videoUrl.substringBefore('?').endsWith(".torrent", ignoreCase = true)
+            val headers = if (isTorrent) {
+                mutableMapOf()
+            } else {
+                buildPlaybackHeaders(
+                    rawHeaders = video.headers ?: (source as? AnimeHttpSource)?.headers,
+                    videoUrl = video.videoUrl,
+                    defaultUserAgent = network.defaultUserAgentProvider(),
+                    cookieJar = network.cookieJar,
+                )
+            }
             val referer = headers.entries.firstOrNull { it.key.equals("referer", ignoreCase = true) }?.value.orEmpty()
             val resolution = video.resolution?.let { "${it}p" }
                 ?: Regex("""(\d{3,4}p)""").find(video.videoTitle)?.value
             val type = withContext(Dispatchers.IO) {
                 detectLinkType(video.videoUrl, headers, httpClient)
+            }
+
+            if (type == ExtractorLinkType.MAGNET || type == ExtractorLinkType.TORRENT) {
+                callback(
+                    newExtractorLink(source.name, video.videoTitle, video.videoUrl, type) {
+                        this.quality = getQualityFromName(resolution)
+                    },
+                )
+                emitted = true
+                continue
             }
 
             val (hlsAudio, progressiveAudio) = if (type == ExtractorLinkType.M3U8 && video.audioTracks.isNotEmpty()) {

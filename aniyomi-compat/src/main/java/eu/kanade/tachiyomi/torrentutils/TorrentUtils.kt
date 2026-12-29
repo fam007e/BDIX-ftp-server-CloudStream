@@ -1,10 +1,61 @@
 package eu.kanade.tachiyomi.torrentutils
 
+import com.lagradost.cloudstream3.ui.player.Torrent
+import com.lagradost.cloudstream3.utils.ExtractorLinkType
+import com.lagradost.cloudstream3.utils.newExtractorLink
+import eu.kanade.tachiyomi.torrentutils.model.DeadTorrentException
+import eu.kanade.tachiyomi.torrentutils.model.TorrentFile
 import eu.kanade.tachiyomi.torrentutils.model.TorrentInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
-/** There is no torrent server here. Torrent-only extensions fail with a clear message. */
-@Suppress("UNUSED", "UNUSED_PARAMETER", "RedundantSuspendModifier")
+/**
+ * Resolves torrent/magnet metadata using CloudStream's embedded TorrServer instance
+ * so that extensions (like Nyaa) can enumerate files and hand magnet URIs back to
+ * CloudStream's player.
+ *
+ * Note: [getTorrentInfo] must NOT be `suspend` — compiled Aniyomi extensions call
+ * the JVM signature `(Ljava/lang/String;Ljava/lang/String;)Leu/kanade/tachiyomi/torrentutils/model/TorrentInfo;`.
+ */
+@Suppress("UNUSED")
 object TorrentUtils {
-    suspend fun getTorrentInfo(url: String, title: String): TorrentInfo =
-        throw UnsupportedOperationException("Torrent sources are not supported in CloudStream")
+    fun getTorrentInfo(url: String, title: String): TorrentInfo = runBlocking(Dispatchers.IO) {
+        val linkType = if (url.startsWith("magnet:", ignoreCase = true)) {
+            ExtractorLinkType.MAGNET
+        } else {
+            ExtractorLinkType.TORRENT
+        }
+        val (_, status) = Torrent.transformLink(
+            newExtractorLink(
+                source = "AniyomiCompat",
+                name = title,
+                url = url,
+                type = linkType,
+            )
+        )
+        val hash = status.hash?.takeIf { it.isNotBlank() } ?: throw DeadTorrentException()
+        val trackers = status.trackers.orEmpty()
+        val files = status.fileStats
+            ?.mapIndexedNotNull { index, stat ->
+                val path = stat.path?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
+                TorrentFile(
+                    path = path,
+                    indexFile = stat.id ?: index,
+                    size = stat.length ?: 0L,
+                    torrentHash = hash,
+                    trackers = trackers,
+                )
+            }
+            .orEmpty()
+
+        if (files.isEmpty()) throw DeadTorrentException()
+
+        TorrentInfo(
+            title = status.title.ifBlank { status.name ?: title },
+            files = files,
+            hash = hash,
+            size = status.torrentSize ?: files.sumOf { it.size },
+            trackers = trackers,
+        )
+    }
 }

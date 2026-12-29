@@ -63,10 +63,15 @@ internal fun detectLinkType(
     headers: Map<String, String>,
     client: OkHttpClient,
 ): ExtractorLinkType? {
+    if (url.startsWith("magnet:", ignoreCase = true)) {
+        return ExtractorLinkType.MAGNET
+    }
+
     val httpUrl = url.toHttpUrlOrNull()
     val path = httpUrl?.encodedPath.orEmpty()
 
     when {
+        path.endsWith(".torrent", ignoreCase = true) -> return ExtractorLinkType.TORRENT
         path.endsWith(".m3u8", ignoreCase = true) -> return ExtractorLinkType.M3U8
         path.endsWith(".mpd", ignoreCase = true) -> return ExtractorLinkType.DASH
         url.contains(".m3u8", ignoreCase = true) -> return ExtractorLinkType.M3U8
@@ -86,6 +91,9 @@ internal fun detectLinkType(
         }
         client.newCall(reqBuilder.build()).execute().use { resp ->
             val contentType = resp.header("Content-Type").orEmpty()
+            if (contentType.contains("x-bittorrent", ignoreCase = true)) {
+                return@runCatching ExtractorLinkType.TORRENT
+            }
             if (contentType.contains("mpegurl", ignoreCase = true)) {
                 return@runCatching ExtractorLinkType.M3U8
             }
